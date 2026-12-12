@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Empréstimo de Materiais Esportivos</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 32px 16px;
+    background: #f1f4f3;
+    color: #1c1c1c;
+    font-family: "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif;
+  }
+  .cartao {
+    max-width: 860px;
+    margin: 0 auto;
+    background: #fff;
+    border: 1px solid #dde3e0;
+    border-radius: 16px;
+    overflow: hidden;
+  }
+  .topo {
+    background: #1a6249;
+    color: #fff;
+    text-align: center;
+    padding: 40px 20px 32px;
+  }
+  .emojis {
+    display: flex;
+    justify-content: center;
+    gap: 26px;
+    font-size: 36px;
+    margin-bottom: 12px;
+  }
+  .topo h1 { margin: 0; font-size: 30px; font-weight: 700; }
+  .topo p { margin: 8px 0 0; font-size: 18px; }
+  form { padding: 28px 30px 30px; }
+  label {
+    display: block;
+    margin: 22px 0 10px;
+    font-size: 18px;
+    font-weight: 600;
+  }
+  label:first-of-type { margin-top: 0; }
+  input {
+    display: block;
+    width: 100%;
+    height: 66px;
+    padding: 0 18px;
+    font: inherit;
+    font-size: 19px;
+    color: inherit;
+    background: #fff;
+    border: 1px solid #cfd7d3;
+    border-radius: 10px;
+  }
+  input:focus-visible,
+  button:focus-visible {
+    outline: 2px solid #1a6249;
+    outline-offset: 2px;
+  }
+  button {
+    width: 100%;
+    height: 70px;
+    margin-top: 26px;
+    border: 0;
+    border-radius: 10px;
+    background: #1a6249;
+    color: #fff;
+    font: inherit;
+    font-size: 22px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  button:disabled { opacity: .5; cursor: not-allowed; }
+  .aviso {
+    min-height: 26px;
+    margin: 18px 0 0;
+    text-align: center;
+    font-size: 18px;
+    color: #5b6763;
+  }
+  .aviso.ok { color: #1a6249; font-weight: 600; }
+  .aviso.erro { color: #b3261e; }
+  @media (max-width: 600px) {
+    form { padding: 22px 18px 24px; }
+    .topo h1 { font-size: 24px; }
+  }
+</style>
+</head>
+<body>
+<main class="cartao">
+  <header class="topo">
+    <div class="emojis" aria-hidden="true"><span>🏀</span><span>⚽</span><span>🏓</span></div>
+    <h1>Empréstimo de Materiais Esportivos</h1>
+    <p>Registro de retirada de materiais</p>
+  </header>
+
+  <form id="formulario">
+    <label for="data">Data da retirada</label>
+    <input type="date" id="data" required>
+
+    <label for="nome">Nome completo</label>
+    <input type="text" id="nome" autocomplete="off" required>
+
+    <label for="credencial">Número da credencial</label>
+    <input type="text" id="credencial" inputmode="numeric" autocomplete="off" required>
+
+    <label for="responsavel">AASA responsável pelo setor</label>
+    <input type="text" id="responsavel" autocomplete="off" required>
+
+    <button type="submit" id="botao" disabled>Registrar empréstimo</button>
+    <p id="aviso" class="aviso" role="status"></p>
+  </form>
+</main>
+
+<script>
+  // Passo obrigatório: cole aqui o endereço do Apps Script (termina em /exec).
+  const ENDERECO_SCRIPT = 'https://script.google.com/macros/s/AKfycbyd0Va4QYG5Qv1UTbdb3IdEkrY-2fVI-WC6WQpLE-BtS5v3NkJ946p69Uv2khxOFzS8Aw/exec';
+
+  const formulario = document.getElementById('formulario');
+  const botao = document.getElementById('botao');
+  const aviso = document.getElementById('aviso');
+  const campos = {
+    data: document.getElementById('data'),
+    nome: document.getElementById('nome'),
+    credencial: document.getElementById('credencial'),
+    responsavel: document.getElementById('responsavel')
+  };
+
+  // Data de hoje como padrão, no fuso local
+  campos.data.value = new Date(Date.now() - new Date().getTimezoneOffset() * 60000)
+    .toISOString().slice(0, 10);
+
+  function atualizarBotao() {
+    botao.disabled = !Object.values(campos).every(c => c.value.trim() !== '');
+  }
+  Object.values(campos).forEach(c => {
+    c.addEventListener('input', atualizarBotao);
+    c.addEventListener('change', atualizarBotao);
+  });
+  atualizarBotao();
+
+  function mostrarAviso(texto, tipo = '') {
+    aviso.textContent = texto;
+    aviso.className = 'aviso ' + tipo;
+  }
+
+  formulario.addEventListener('submit', async (evento) => {
+    evento.preventDefault();
+    if (ENDERECO_SCRIPT.includes('COLE_AQUI')) {
+      mostrarAviso('O salvamento ainda não foi configurado. Cole o endereço do Apps Script no arquivo.', 'erro');
+      return;
+    }
+
+    botao.disabled = true;
+    botao.textContent = 'Salvando...';
+    mostrarAviso('');
+
+    const dados = new URLSearchParams({
+      data: campos.data.value,
+      nome: campos.nome.value.trim(),
+      credencial: campos.credencial.value.trim(),
+      responsavel: campos.responsavel.value.trim()
+    });
+
+    try {
+      const resposta = await fetch(ENDERECO_SCRIPT, { method: 'POST', body: dados });
+      const resultado = await resposta.json();
+      if (resultado.ok) {
+        mostrarAviso('Empréstimo registrado com sucesso.', 'ok');
+        campos.nome.value = '';
+        campos.credencial.value = '';
+        campos.responsavel.value = '';
+      } else {
+        mostrarAviso('Erro ao salvar: ' + resultado.erro, 'erro');
+      }
+    } catch (erro) {
+      mostrarAviso('Não foi possível confirmar o salvamento. Confira a planilha antes de tentar de novo, para não duplicar o registro.', 'erro');
+    } finally {
+      botao.textContent = 'Registrar empréstimo';
+      atualizarBotao();
+    }
+  });
+</script>
+</body>
+</html>
